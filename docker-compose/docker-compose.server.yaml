@@ -3,42 +3,63 @@ services:
     image: ${IMAGE_REGISTRY:-docker.io}/${IMAGE_NAMESPACE:-gpustack}/gpustack:${GPUSTACK_TAG:-latest}
     container_name: gpustack-server
     restart: unless-stopped
+
     volumes:
-      - gpustack-data:/var/lib/gpustack
+      - "D:/Program Files/Users/GPUStack/data:/var/lib/gpustack"
+      # 🔥 모델 경로 마운트
+      - "D:/tmp:/models"
+
     ports:
       - "80:80"
-      - "10161:10161"    
+      - "10161:10161"
+
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - capabilities: [gpu]
+
 
   prometheus:
     image: ${IMAGE_REGISTRY:-docker.io}/${IMAGE_NAMESPACE:-prom}/prometheus:${PROMETHEUS_TAG:-latest}
     container_name: gpustack-prometheus
     restart: unless-stopped
+
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--web.enable-remote-write-receiver"
+
     ports:
       - "9090:9090"
-    command:
-      - '--config.file=/etc/prometheus/prometheus.yml'
-      - '--web.enable-remote-write-receiver'
+
     volumes:
-      - ./prometheus:/etc/prometheus
-      - prom_data:/prometheus
+      # 설정 파일
+      - "D:/Program Files/Users/GPUStack/prometheus:/etc/prometheus"
+
+      # 데이터 저장소
+      - "D:/Program Files/Users/GPUStack/prometheus-data:/prometheus"
+
 
   grafana:
     image: ${IMAGE_REGISTRY:-docker.io}/${IMAGE_NAMESPACE:-grafana}/grafana:${GRAFANA_TAG:-latest}
     container_name: gpustack-grafana
     restart: unless-stopped
+
     environment:
       - GF_SERVER_HTTP_PORT=3000
       - GF_SECURITY_ADMIN_USER=admin
       - GF_SECURITY_ADMIN_PASSWORD=grafana
       - GF_FEATURE_TOGGLES_ENABLE=flameGraph traceqlSearch traceQLStreaming correlations metricsSummary traceqlEditor traceToMetrics traceToProfiles
-    volumes:
-      - ./grafana/grafana_provisioning:/etc/grafana/provisioning:ro
-      - ./grafana/grafana_dashboards:/etc/dashboards:ro
+
     ports:
       - "3000:3000"
 
+    volumes:
+      # provisioning
+      - "D:/Program Files/Users/GPUStack/grafana/provisioning:/etc/grafana/provisioning:ro"
 
+      # dashboards
+      - "D:/Program Files/Users/GPUStack/grafana/dashboards:/etc/dashboards:ro"
 
-volumes:
-  prom_data: {}
-  gpustack-data: {}
+      # grafana DB
+      - "D:/Program Files/Users/GPUStack/grafana/data:/var/lib/grafana"
